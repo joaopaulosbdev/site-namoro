@@ -25,10 +25,32 @@
   .gallery a { display:block; overflow:hidden; aspect-ratio:4/5; border:1px solid var(--edge); border-radius:16px; background:var(--sand); box-shadow:0 6px 20px rgba(122,92,60,.15); }
   .gallery img { display:block; width:100%; height:100%; object-fit:cover; }
   @media (prefers-reduced-motion:no-preference) { .gallery img { transition:transform .25s ease; } .gallery a:hover img { transform:scale(1.04); } }
-  .viewer { width:min(100% - 20px,1000px); max-height:calc(100dvh - 20px); padding:clamp(10px,2vw,20px); border:1px solid var(--edge); border-radius:24px; color:var(--brown); background:#fff7ee; }
-  .viewer::backdrop { background:rgba(40,27,19,.8); }
-  .viewer-header, .viewer-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; }
-  .viewer img { display:block; width:100%; height:min(72dvh,760px); margin:10px 0; object-fit:contain; }
+  body:has(.viewer[open]) { overflow:hidden; }
+  .viewer { width:min(100% - 20px,1120px); height:min(100dvh - 20px,880px); max-width:none; max-height:none; padding:0; overflow:hidden; border:1px solid #5c4c42; border-radius:20px; color:#fff7ee; background:#221b17; }
+  .viewer.expanded { position:fixed; inset:0; width:100%; height:100dvh; margin:0; border:0; border-radius:0; }
+  .viewer::backdrop { background:rgba(25,18,14,.86); }
+  .viewer-frame { display:grid; grid-template-rows:auto minmax(0,1fr); width:100%; height:100%; background:#221b17; }
+  .viewer-frame:fullscreen { width:100%; height:100%; }
+  .viewer-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; padding:8px 12px; background:#2d241f; }
+  .viewer-header form { margin:0; }
+  .viewer-tools, .zoom-tools { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+  .viewer-button { display:inline-grid; place-items:center; min-width:40px; min-height:40px; padding:4px 9px; border:1px solid transparent; border-radius:999px; background:transparent; color:inherit; font:600 .875rem/1.15 'Manrope',system-ui,sans-serif; cursor:pointer; }
+  .viewer-button:hover:not(:disabled) { background:rgba(255,247,238,.15); }
+  .viewer-button:disabled { opacity:.4; cursor:default; }
+  .viewer-button:focus-visible { outline-color:#fff7ee; outline-offset:1px; }
+  .viewer-body { position:relative; min-width:0; min-height:0; }
+  .photo-stage { display:flex; width:100%; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; }
+  .photo-stage.zoomed { cursor:grab; }
+  .photo-stage.dragging { cursor:grabbing; }
+  .photo-stage img { display:block; flex:none; margin:auto; user-select:none; }
+  .photo-stage img[hidden] { display:none; }
+  .photo-status { position:absolute; inset:50% 56px auto; margin:0; transform:translateY(-50%); text-align:center; pointer-events:none; }
+  .photo-arrow { position:absolute; top:50%; transform:translateY(-50%); width:44px; height:44px; padding:0; border-color:rgba(255,247,238,.24); background:rgba(34,27,23,.68); }
+  .photo-arrow:hover:not(:disabled) { background:#221b17; }
+  .photo-arrow.prev { left:8px; }
+  .photo-arrow.next { right:8px; }
+  .photo-arrow::before { content:''; width:10px; height:10px; border-top:2px solid currentColor; border-right:2px solid currentColor; transform:translateX(-2px) rotate(45deg); }
+  .photo-arrow.prev::before { transform:translateX(2px) rotate(-135deg); }
 </style>
 </head>
 <body>
@@ -39,64 +61,126 @@
     <a class="btn" href="./">Voltar ao início</a>
   </header>
   <ul class="gallery" id="galeria" aria-label="Fotos do casamento">
-    <li><a href="fotos-casamento/01.jpg"><img src="fotos-casamento/miniaturas/01.jpg" alt="Foto 1 do casamento" loading="eager" decoding="async"></a></li>
-    <li><a href="fotos-casamento/02.jpg"><img src="fotos-casamento/miniaturas/02.jpg" alt="Foto 2 do casamento" loading="eager" decoding="async"></a></li>
-    <li><a href="fotos-casamento/03.jpg"><img src="fotos-casamento/miniaturas/03.jpg" alt="Foto 3 do casamento" loading="eager" decoding="async"></a></li>
-    <li><a href="fotos-casamento/04.jpg"><img src="fotos-casamento/miniaturas/04.jpg" alt="Foto 4 do casamento" loading="eager" decoding="async"></a></li>
-    <li><a href="fotos-casamento/05.jpg"><img src="fotos-casamento/miniaturas/05.jpg" alt="Foto 5 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/06.jpg"><img src="fotos-casamento/miniaturas/06.jpg" alt="Foto 6 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/07.jpg"><img src="fotos-casamento/miniaturas/07.jpg" alt="Foto 7 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/08.jpg"><img src="fotos-casamento/miniaturas/08.jpg" alt="Foto 8 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/09.jpg"><img src="fotos-casamento/miniaturas/09.jpg" alt="Foto 9 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/10.jpg"><img src="fotos-casamento/miniaturas/10.jpg" alt="Foto 10 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/11.jpg"><img src="fotos-casamento/miniaturas/11.jpg" alt="Foto 11 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/12.jpg"><img src="fotos-casamento/miniaturas/12.jpg" alt="Foto 12 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/13.jpg"><img src="fotos-casamento/miniaturas/13.jpg" alt="Foto 13 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/14.jpg"><img src="fotos-casamento/miniaturas/14.jpg" alt="Foto 14 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/15.jpg"><img src="fotos-casamento/miniaturas/15.jpg" alt="Foto 15 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/16.jpg"><img src="fotos-casamento/miniaturas/16.jpg" alt="Foto 16 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/17.jpg"><img src="fotos-casamento/miniaturas/17.jpg" alt="Foto 17 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/18.jpg"><img src="fotos-casamento/miniaturas/18.jpg" alt="Foto 18 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/19.jpg"><img src="fotos-casamento/miniaturas/19.jpg" alt="Foto 19 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/20.jpg"><img src="fotos-casamento/miniaturas/20.jpg" alt="Foto 20 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/21.jpg"><img src="fotos-casamento/miniaturas/21.jpg" alt="Foto 21 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/22.jpg"><img src="fotos-casamento/miniaturas/22.jpg" alt="Foto 22 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/23.jpg"><img src="fotos-casamento/miniaturas/23.jpg" alt="Foto 23 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/24.jpg"><img src="fotos-casamento/miniaturas/24.jpg" alt="Foto 24 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/25.jpg"><img src="fotos-casamento/miniaturas/25.jpg" alt="Foto 25 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/26.jpg"><img src="fotos-casamento/miniaturas/26.jpg" alt="Foto 26 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/27.jpg"><img src="fotos-casamento/miniaturas/27.jpg" alt="Foto 27 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/28.jpg"><img src="fotos-casamento/miniaturas/28.jpg" alt="Foto 28 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/29.jpg"><img src="fotos-casamento/miniaturas/29.jpg" alt="Foto 29 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/30.jpg"><img src="fotos-casamento/miniaturas/30.jpg" alt="Foto 30 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/31.jpg"><img src="fotos-casamento/miniaturas/31.jpg" alt="Foto 31 do casamento" loading="lazy" decoding="async"></a></li>
-    <li><a href="fotos-casamento/32.jpg"><img src="fotos-casamento/miniaturas/32.jpg" alt="Foto 32 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/01.jpg?v=original"><img src="fotos-casamento/miniaturas/01.jpg" alt="Foto 1 do casamento" loading="eager" decoding="async"></a></li>
+    <li><a href="fotos-casamento/02.jpg?v=original"><img src="fotos-casamento/miniaturas/02.jpg" alt="Foto 2 do casamento" loading="eager" decoding="async"></a></li>
+    <li><a href="fotos-casamento/03.jpg?v=original"><img src="fotos-casamento/miniaturas/03.jpg" alt="Foto 3 do casamento" loading="eager" decoding="async"></a></li>
+    <li><a href="fotos-casamento/04.jpg?v=original"><img src="fotos-casamento/miniaturas/04.jpg" alt="Foto 4 do casamento" loading="eager" decoding="async"></a></li>
+    <li><a href="fotos-casamento/05.jpg?v=original"><img src="fotos-casamento/miniaturas/05.jpg" alt="Foto 5 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/06.jpg?v=original"><img src="fotos-casamento/miniaturas/06.jpg" alt="Foto 6 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/07.jpg?v=original"><img src="fotos-casamento/miniaturas/07.jpg" alt="Foto 7 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/08.jpg?v=original"><img src="fotos-casamento/miniaturas/08.jpg" alt="Foto 8 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/09.jpg?v=original"><img src="fotos-casamento/miniaturas/09.jpg" alt="Foto 9 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/10.jpg?v=original"><img src="fotos-casamento/miniaturas/10.jpg" alt="Foto 10 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/11.jpg?v=original"><img src="fotos-casamento/miniaturas/11.jpg" alt="Foto 11 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/12.jpg?v=original"><img src="fotos-casamento/miniaturas/12.jpg" alt="Foto 12 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/13.jpg?v=original"><img src="fotos-casamento/miniaturas/13.jpg" alt="Foto 13 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/14.jpg?v=original"><img src="fotos-casamento/miniaturas/14.jpg" alt="Foto 14 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/15.jpg?v=original"><img src="fotos-casamento/miniaturas/15.jpg" alt="Foto 15 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/16.jpg?v=original"><img src="fotos-casamento/miniaturas/16.jpg" alt="Foto 16 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/17.jpg?v=original"><img src="fotos-casamento/miniaturas/17.jpg" alt="Foto 17 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/18.jpg?v=original"><img src="fotos-casamento/miniaturas/18.jpg" alt="Foto 18 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/19.jpg?v=original"><img src="fotos-casamento/miniaturas/19.jpg" alt="Foto 19 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/20.jpg?v=original"><img src="fotos-casamento/miniaturas/20.jpg" alt="Foto 20 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/21.jpg?v=original"><img src="fotos-casamento/miniaturas/21.jpg" alt="Foto 21 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/22.jpg?v=original"><img src="fotos-casamento/miniaturas/22.jpg" alt="Foto 22 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/23.jpg?v=original"><img src="fotos-casamento/miniaturas/23.jpg" alt="Foto 23 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/24.jpg?v=original"><img src="fotos-casamento/miniaturas/24.jpg" alt="Foto 24 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/25.jpg?v=original"><img src="fotos-casamento/miniaturas/25.jpg" alt="Foto 25 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/26.jpg?v=original"><img src="fotos-casamento/miniaturas/26.jpg" alt="Foto 26 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/27.jpg?v=original"><img src="fotos-casamento/miniaturas/27.jpg" alt="Foto 27 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/28.jpg?v=original"><img src="fotos-casamento/miniaturas/28.jpg" alt="Foto 28 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/29.jpg?v=original"><img src="fotos-casamento/miniaturas/29.jpg" alt="Foto 29 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/30.jpg?v=original"><img src="fotos-casamento/miniaturas/30.jpg" alt="Foto 30 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/31.jpg?v=original"><img src="fotos-casamento/miniaturas/31.jpg" alt="Foto 31 do casamento" loading="lazy" decoding="async"></a></li>
+    <li><a href="fotos-casamento/32.jpg?v=original"><img src="fotos-casamento/miniaturas/32.jpg" alt="Foto 32 do casamento" loading="lazy" decoding="async"></a></li>
   </ul>
 </main>
 
 <dialog class="viewer" id="visualizador" aria-label="Foto do casamento">
-  <div class="viewer-header">
-    <span id="posicao" aria-live="polite"></span>
-    <form method="dialog"><button class="btn" autofocus>Fechar</button></form>
-  </div>
-  <img id="foto-ampliada" alt="">
-  <div class="viewer-controls">
-    <button class="btn" id="anterior" type="button">Anterior</button>
-    <button class="btn" id="proxima" type="button">Próxima</button>
+  <div class="viewer-frame" id="moldura-foto">
+    <div class="viewer-header">
+      <span id="posicao" aria-live="polite"></span>
+      <div class="viewer-tools">
+        <div class="zoom-tools" role="group" aria-label="Zoom">
+          <button class="viewer-button" id="reduzir" type="button" aria-label="Reduzir zoom" disabled>−</button>
+          <button class="viewer-button" id="tamanho" type="button" aria-label="Ver em tamanho original" disabled>100%</button>
+          <button class="viewer-button" id="ampliar" type="button" aria-label="Aumentar zoom" disabled>+</button>
+        </div>
+        <button class="viewer-button" id="tela-cheia" type="button" aria-pressed="false">Tela cheia</button>
+        <form method="dialog"><button class="viewer-button" autofocus>Fechar</button></form>
+      </div>
+    </div>
+    <div class="viewer-body">
+      <div class="photo-stage" id="palco-foto">
+        <img id="foto-ampliada" alt="" draggable="false" hidden>
+      </div>
+      <p class="photo-status" id="estado-foto" role="status" hidden></p>
+      <button class="viewer-button photo-arrow prev" id="anterior" type="button" aria-label="Foto anterior"></button>
+      <button class="viewer-button photo-arrow next" id="proxima" type="button" aria-label="Próxima foto"></button>
+    </div>
   </div>
 </dialog>
 
 <script>
   const gallery = document.getElementById('galeria');
   const viewer = document.getElementById('visualizador');
+  const frame = document.getElementById('moldura-foto');
+  const stage = document.getElementById('palco-foto');
   const photo = document.getElementById('foto-ampliada');
   const position = document.getElementById('posicao');
+  const photoStatus = document.getElementById('estado-foto');
+  const zoomOut = document.getElementById('reduzir');
+  const actualSize = document.getElementById('tamanho');
+  const zoomIn = document.getElementById('ampliar');
+  const fullscreen = document.getElementById('tela-cheia');
   const links = Array.from(gallery.querySelectorAll('a'));
   let current = 0;
+  let zoom = null;
+  let fit = 1;
+  let drag;
+
+  function renderZoom() {
+    if (!viewer.open || photo.hidden) return;
+    fit = Math.min(1, stage.clientWidth / photo.naturalWidth, stage.clientHeight / photo.naturalHeight);
+    const scale = Math.max(fit, zoom ?? fit);
+    const atActualSize = scale >= 1;
+    const centerX = photo.width ? (stage.scrollLeft + stage.clientWidth / 2) / Math.max(photo.width, stage.clientWidth) : .5;
+    const centerY = photo.height ? (stage.scrollTop + stage.clientHeight / 2) / Math.max(photo.height, stage.clientHeight) : .5;
+
+    photo.style.width = `${Math.round(photo.naturalWidth * scale)}px`;
+    photo.style.height = `${Math.round(photo.naturalHeight * scale)}px`;
+    stage.scrollLeft = centerX * stage.scrollWidth - stage.clientWidth / 2;
+    stage.scrollTop = centerY * stage.scrollHeight - stage.clientHeight / 2;
+    stage.classList.toggle('zoomed', scale > fit);
+
+    zoomOut.disabled = scale <= fit;
+    zoomIn.disabled = atActualSize;
+    actualSize.disabled = fit >= 1;
+    actualSize.textContent = atActualSize && fit < 1 ? 'Ajustar' : '100%';
+    actualSize.setAttribute('aria-label', atActualSize && fit < 1 ? 'Ajustar à tela' : 'Ver em tamanho original');
+  }
+
+  function setZoom(scale) {
+    zoom = scale <= fit ? null : Math.min(1, scale);
+    renderZoom();
+  }
+
+  function showPhotoStatus(text) {
+    photoStatus.textContent = text;
+    photoStatus.hidden = !text;
+  }
 
   function showPhoto(index) {
     current = (index + links.length) % links.length;
     const link = links[current];
+    zoom = null;
+    photo.hidden = true;
+    photo.removeAttribute('style');
+    stage.classList.remove('zoomed');
+    zoomOut.disabled = actualSize.disabled = zoomIn.disabled = true;
+    actualSize.textContent = '100%';
+    actualSize.setAttribute('aria-label', 'Ver em tamanho original');
+    showPhotoStatus('Carregando foto em resolução original…');
     photo.alt = link.querySelector('img').alt;
     photo.src = link.href;
     position.textContent = `Foto ${current + 1} de ${links.length}`;
@@ -106,9 +190,75 @@
     const link = event.target.closest('a');
     if (!link || typeof viewer.showModal !== 'function' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    showPhoto(links.indexOf(link));
     viewer.showModal();
+    showPhoto(links.indexOf(link));
   });
+
+  photo.addEventListener('load', () => {
+    photo.hidden = false;
+    showPhotoStatus('');
+    renderZoom();
+  });
+  photo.addEventListener('error', () => {
+    if (photo.hasAttribute('src')) showPhotoStatus('Não foi possível carregar esta foto. Troque de foto e tente de novo.');
+  });
+  new ResizeObserver(renderZoom).observe(stage);
+  zoomOut.onclick = () => setZoom((zoom ?? fit) / 1.5);
+  zoomIn.onclick = () => setZoom((zoom ?? fit) * 1.5);
+  actualSize.onclick = () => setZoom(zoom === 1 ? fit : 1);
+
+  stage.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || event.target !== photo || !stage.classList.contains('zoomed')) return;
+    drag = { x: event.clientX + stage.scrollLeft, y: event.clientY + stage.scrollTop };
+    stage.setPointerCapture(event.pointerId);
+    stage.classList.add('dragging');
+  });
+  stage.addEventListener('pointermove', event => {
+    if (!drag || !stage.hasPointerCapture(event.pointerId)) return;
+    stage.scrollLeft = drag.x - event.clientX;
+    stage.scrollTop = drag.y - event.clientY;
+  });
+  stage.addEventListener('lostpointercapture', () => {
+    drag = undefined;
+    stage.classList.remove('dragging');
+  });
+
+  function fullscreenActive() {
+    return document.fullscreenElement === frame || viewer.classList.contains('expanded');
+  }
+
+  function updateFullscreen() {
+    const active = fullscreenActive();
+    fullscreen.setAttribute('aria-pressed', String(active));
+    fullscreen.textContent = active ? 'Sair da tela cheia' : 'Tela cheia';
+  }
+
+  fullscreen.onclick = async () => {
+    if (document.fullscreenElement === frame) {
+      await document.exitFullscreen();
+    } else if (viewer.classList.contains('expanded')) {
+      viewer.classList.remove('expanded');
+    } else {
+      try { await frame.requestFullscreen(); }
+      catch { if (viewer.open) viewer.classList.add('expanded'); }
+    }
+    updateFullscreen();
+  };
+  document.addEventListener('fullscreenchange', updateFullscreen);
+  viewer.addEventListener('cancel', event => {
+    if (!viewer.classList.contains('expanded')) return;
+    event.preventDefault();
+    viewer.classList.remove('expanded');
+    updateFullscreen();
+  });
+  viewer.addEventListener('close', () => {
+    if (document.fullscreenElement === frame) document.exitFullscreen().catch(() => {});
+    viewer.classList.remove('expanded');
+    photo.removeAttribute('src');
+    photo.hidden = true;
+    updateFullscreen();
+  });
+
   document.getElementById('anterior').onclick = () => showPhoto(current - 1);
   document.getElementById('proxima').onclick = () => showPhoto(current + 1);
   viewer.addEventListener('keydown', event => {
