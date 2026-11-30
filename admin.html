@@ -23,6 +23,7 @@
   input, textarea { width:100%; padding:12px 14px; border-radius:14px; border:1px solid var(--edge); background:rgba(255,255,255,.7); color:var(--brown); font:inherit; }
   textarea { resize:vertical; min-height:80px; }
   .preview { margin-top:12px; width:130px; aspect-ratio:4/5; object-fit:cover; border-radius:16px; border:1px solid var(--edge); background:var(--sand); display:block; }
+  .preview[hidden] { display:none; }
   .btn { display:inline-block; margin-top:20px; padding:11px 20px; border-radius:999px; border:1px solid var(--edge); background:var(--brown); color:var(--white); font:inherit; font-weight:600; font-size:.92rem; cursor:pointer; text-decoration:none; }
   .btn.ghost { background:rgba(255,255,255,.65); color:var(--brown); }
   .btn.small { margin:0; padding:7px 14px; font-size:.85rem; }
@@ -58,7 +59,7 @@
       <input id="title" maxlength="80" placeholder="Do primeiro oi ao sim para sempre">
       <label for="file">Foto principal</label>
       <input type="file" id="file" accept="image/*">
-      <img id="preview" class="preview" alt="Prévia da foto">
+      <img id="preview" class="preview" alt="Prévia da foto" hidden>
       <label for="video">Link do vídeo no YouTube</label>
       <input type="url" id="video" placeholder="https://www.youtube.com/watch?v=...">
       <button class="btn" id="btn-save">Salvar aparência</button>
@@ -130,7 +131,10 @@ onAuthStateChanged(auth, async user => {
   try {
     await Promise.all([loadEvents(), getDoc(cfgRef).then(snap => {
       const d = snap.exists() ? snap.data() : {};
-      $('preview').src = d.photo || 'joya.jpg';
+      const preview = $('preview');
+      preview.hidden = !d.photo;
+      if (d.photo) preview.src = d.photo;
+      else preview.removeAttribute('src');
       $('title').value = d.title || '';
       if (d.videoId) $('video').value = 'https://youtu.be/' + d.videoId;
     })]);
@@ -139,7 +143,11 @@ onAuthStateChanged(auth, async user => {
 
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { newPhoto = await shrink(f); $('preview').src = newPhoto; } catch (err) { msg(err.message, true); }
+  try {
+    newPhoto = await shrink(f);
+    $('preview').src = newPhoto;
+    $('preview').hidden = false;
+  } catch (err) { msg(err.message, true); }
 };
 
 $('btn-save').onclick = async () => {

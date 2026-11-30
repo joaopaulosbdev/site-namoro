@@ -15,7 +15,7 @@
   body { min-height:100vh; font-family:'Manrope',system-ui,sans-serif; color:var(--brown); background:var(--cream); overflow-x:hidden; line-height:1.6; }
 
   .bg { position:fixed; inset:0; z-index:-1; overflow:hidden; }
-  .bg::before { content:""; position:absolute; inset:-60px; background:var(--bg-img, url('joya.jpg')) center/cover no-repeat; filter:blur(50px) saturate(1.1); opacity:.55; }
+  .bg::before { content:""; position:absolute; inset:-60px; background:var(--bg-img, none) center/cover no-repeat; filter:blur(50px) saturate(1.1); opacity:.55; }
   .blob { position:absolute; border-radius:50%; filter:blur(70px); }
   .b1 { width:480px; height:480px; background:var(--sand); top:-120px; left:-100px; opacity:.9; }
   .b2 { width:420px; height:420px; background:var(--tan); bottom:-120px; right:-80px; opacity:.55; animation:drift 22s ease-in-out infinite alternate; }
@@ -32,6 +32,7 @@
   .names { font-size:1.05rem; margin-bottom:28px; }
   .photo { width:min(340px,80%); aspect-ratio:4/5; margin:0 auto; padding:10px; border-radius:999px 999px 28px 28px; background:var(--glass-strong); border:1px solid var(--edge); box-shadow:0 18px 50px rgba(122,92,60,.25); }
   .photo img { width:100%; height:100%; object-fit:cover; display:block; border-radius:999px 999px 20px 20px; background:var(--sand); }
+  .photo img[hidden] { display:none; }
 
   .grid { display:grid; gap:12px; }
   .g4 { grid-template-columns:repeat(2,1fr); } .g6 { grid-template-columns:repeat(3,1fr); }
@@ -88,7 +89,7 @@
   <header class="glass">
     <h1 id="title">Do primeiro oi ao sim para sempre</h1>
     <p class="names">Kethily e João Paulo, 6 de novembro de 2026</p>
-    <div class="photo"><img id="photo" src="joya.jpg" alt="Nossa foto de casal"></div>
+    <div class="photo"><img id="photo" alt="Nossa foto de casal" hidden></div>
     <div class="actions"><a class="btn" href="album.html">Ver álbum do casamento</a></div>
   </header>
 
@@ -308,7 +309,14 @@
       const db = getFirestore(initializeApp(cfg));
       const settings = getDoc(doc(db, 'site', 'config')).then(snap => {
         const d = snap.exists() ? snap.data() : {};
-        if (d.photo) { $('photo').src = d.photo; document.documentElement.style.setProperty('--bg-img', `url("${d.photo}")`); }
+        if (d.photo) {
+          const photo = $('photo');
+          photo.addEventListener('load', () => {
+            photo.hidden = false;
+            document.documentElement.style.setProperty('--bg-img', `url(${JSON.stringify(photo.src)})`);
+          }, { once:true });
+          photo.src = d.photo;
+        }
         if (d.title) { $('title').textContent = d.title; document.title = d.title; }
         setVideo(d.videoId || defaultVideo);
       });
