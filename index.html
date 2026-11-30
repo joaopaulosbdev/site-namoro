@@ -165,32 +165,9 @@
 
 <script src="firebase-config.js"></script>
 <script type="module">
-  // Carrega título, foto, vídeo e eventos salvos no painel admin (se o Firebase estiver configurado)
-  const cfg = window.FIREBASE_CONFIG;
-  const setVideo = id => document.getElementById('video').src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1`;
-  let videoDone = false;
-  if (cfg && cfg.apiKey && !cfg.apiKey.startsWith('COLE')) {
-    try {
-      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-      const { getFirestore, doc, getDoc, collection, getDocs } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-      const db = getFirestore(initializeApp(cfg));
-      const snap = await getDoc(doc(db, 'site', 'config'));
-      const d = snap.exists() ? snap.data() : {};
-      if (d.photo) { document.getElementById('photo').src = d.photo; document.documentElement.style.setProperty('--bg-img', `url("${d.photo}")`); }
-      if (d.title) { document.getElementById('title').textContent = d.title; document.title = d.title; }
-      setVideo(d.videoId || 'hWadAXfH6Uc'); videoDone = true;
-      const ev = await getDocs(collection(db, 'events'));
-      window.EVENTS = ev.docs.map(x => x.data());
-      if (window.renderTimeline) window.renderTimeline();
-    } catch (e) { console.warn('Config não carregada:', e); }
-  }
-  if (!videoDone) setVideo('hWadAXfH6Uc');
-</script>
-<script>
+  import { START, WEDDING, getTimeline, timelineDate } from './timeline.js';
+
   // ===== Edite aqui =====
-  const START   = new Date('2025-04-20T18:30:00');   // início do namoro
-  const ENGAGEMENT_DATE = '2025-11-29';
-  const WEDDING = new Date('2026-11-06T00:00:00');   // casamento (ajuste a hora da cerimônia se quiser)
   const REASONS = [
     'Porque com você até um dia comum vira especial.',
     'Porque a gente ri das mesmas coisas.',
@@ -246,29 +223,15 @@
   }
   update(); setInterval(update, 1000);
 
-  // Linha do tempo: marcos fixos + eventos cadastrados no painel, em ordem cronológica
+  // Linha do tempo
   const long = d => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  window.EVENTS = [];
-  window.renderTimeline = () => {
-    const now = Date.now(), dias = Math.floor((now - START) / DAY);
-    const events = window.EVENTS.filter(e => e.date && e.title);
-    const engagement = new Date(ENGAGEMENT_DATE + 'T12:00:00');
-    const items = [
-      { ts: +START, d: long(START), t: 'Começou o nosso namoro', s: 'O primeiro dia de tudo.' },
-      { ts: now, d: 'Hoje', t: dias + ' dias juntos', s: 'E cada um valeu a pena.' },
-      { ts: +WEDDING, d: long(WEDDING), t: 'O nosso casamento', s: 'O começo da nossa família.' },
-      ...events.map(e => {
-        const dt = new Date(e.date + 'T12:00:00');
-        return { ts: +dt, d: long(dt), t: e.title, s: e.text };
-      })
-    ];
-    if (!events.some(e => e.date === ENGAGEMENT_DATE && /\bnoivado\b/i.test(e.title))) {
-      items.push({ ts: +engagement, d: long(engagement), t: 'O nosso noivado' });
-    }
-    items.sort((a, b) => a.ts - b.ts);
-    $('timeline').innerHTML = items.map(m => `<li><time>${esc(m.d)}</time><strong>${esc(m.t)}</strong>${m.s ? `<br><span class="small">${esc(m.s)}</span>` : ''}</li>`).join('');
-  };
+  function renderTimeline(events) {
+    $('timeline').innerHTML = getTimeline(events).map(event => {
+      const date = event.isToday ? 'Hoje' : long(timelineDate(event.date));
+      return `<li><time>${esc(date)}</time><strong>${esc(event.title)}</strong>${event.text ? `<br><span class="small">${esc(event.text)}</span>` : ''}</li>`;
+    }).join('');
+  }
   renderTimeline();
 
   // Razões
@@ -330,6 +293,35 @@
     const txt = dd > 0 ? `Faltam ${dd} dias para o nosso casamento! 🤍 ` : 'Nosso casamento! 🤍 ';
     e.currentTarget.href = 'https://wa.me/?text=' + encodeURIComponent(txt + location.href);
   };
+
+  // Carrega as alterações salvas no painel admin.
+  async function loadSite() {
+    const cfg = window.FIREBASE_CONFIG;
+    const setVideo = id => $('video').src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1`;
+    const defaultVideo = 'hWadAXfH6Uc';
+    if (!cfg?.apiKey || cfg.apiKey.startsWith('COLE')) { setVideo(defaultVideo); return; }
+
+    try {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const { getFirestore, doc, getDoc, collection, getDocs } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      const db = getFirestore(initializeApp(cfg));
+      const settings = getDoc(doc(db, 'site', 'config')).then(snap => {
+        const d = snap.exists() ? snap.data() : {};
+        if (d.photo) { $('photo').src = d.photo; document.documentElement.style.setProperty('--bg-img', `url("${d.photo}")`); }
+        if (d.title) { $('title').textContent = d.title; document.title = d.title; }
+        setVideo(d.videoId || defaultVideo);
+      });
+      const events = getDocs(collection(db, 'events')).then(snap => {
+        renderTimeline(snap.docs.map(doc => ({ ...doc.data(), id: doc.id })));
+      });
+      const results = await Promise.allSettled([settings, events]);
+      if (results[0].status === 'rejected') setVideo(defaultVideo);
+      for (const result of results) {
+        if (result.status === 'rejected') console.warn('Config não carregada:', result.reason);
+      }
+    } catch (e) { console.warn('Config não carregada:', e); setVideo(defaultVideo); }
+  }
+  loadSite();
 </script>
 </body>
 </html>

@@ -66,9 +66,10 @@
 
     <section class="glass">
       <h2>Nosso caminho</h2>
-      <p class="sub">Registre os momentos que aparecem na linha do tempo.</p>
+      <p class="sub">Adicione novos momentos ou clique em Editar ao lado de um marco da linha do tempo.</p>
       <label for="ev-date">Data</label><input type="date" id="ev-date">
       <label for="ev-title">Título</label><input id="ev-title" maxlength="80" placeholder="Primeiro encontro">
+      <p class="sub hidden" id="ev-today-help">A data acompanha o dia atual. Deixe o título em branco para exibir o total de dias juntos.</p>
       <label for="ev-text">Frase (opcional)</label><textarea id="ev-text" maxlength="200" placeholder="Um parágrafo curto sobre esse dia"></textarea>
       <div class="row"><button class="btn" id="btn-ev">Adicionar evento</button><button class="btn ghost hidden" id="btn-cancel">Cancelar edição</button></div>
       <ul class="events" id="events"></ul>
@@ -82,13 +83,14 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocs, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getTimeline } from './timeline.js';
 
 const $ = id => document.getElementById(id);
 const msg = (t, err) => { $('msg').textContent = t; $('msg').style.color = err ? '#a33a2a' : ''; };
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app), db = getFirestore(app);
 const cfgRef = doc(db, 'site', 'config'), evCol = collection(db, 'events');
-let newPhoto = null, editingId = null, events = [];
+let newPhoto = null, editingEvent = null;
 
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(u) ? u : null); };
 const brDate = iso => iso.split('-').reverse().join('/');
@@ -118,11 +120,12 @@ onAuthStateChanged(auth, async user => {
   msg('');
   $('who').textContent = 'Conectado como ' + user.email;
   try {
-    const snap = await getDoc(cfgRef), d = snap.exists() ? snap.data() : {};
-    $('preview').src = d.photo || 'joya.jpg';
-    $('title').value = d.title || '';
-    if (d.videoId) $('video').value = 'https://youtu.be/' + d.videoId;
-    await loadEvents();
+    await Promise.all([loadEvents(), getDoc(cfgRef).then(snap => {
+      const d = snap.exists() ? snap.data() : {};
+      $('preview').src = d.photo || 'joya.jpg';
+      $('title').value = d.title || '';
+      if (d.videoId) $('video').value = 'https://youtu.be/' + d.videoId;
+    })]);
   } catch (e) { msg('Erro ao carregar: ' + e.code, true); }
 });
 
@@ -146,47 +149,68 @@ $('btn-save').onclick = async () => {
 // ----- Eventos -----
 async function loadEvents() {
   const s = await getDocs(evCol);
-  events = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.date.localeCompare(b.date));
+  const events = getTimeline(s.docs.map(d => ({ ...d.data(), id: d.id })));
   const ul = $('events'); ul.textContent = '';
-  if (!events.length) { ul.innerHTML = '<li>Nenhum evento ainda.</li>'; return; }
   events.forEach(ev => {
     const li = document.createElement('li');
     const info = document.createElement('div');
-    const sm = document.createElement('small'); sm.textContent = brDate(ev.date);
+    const sm = document.createElement('small'); sm.textContent = ev.isToday ? 'Hoje' : brDate(ev.date);
     const tt = document.createElement('span'); tt.textContent = ev.title;
     info.append(sm, tt);
     const act = document.createElement('div'); act.className = 'row';
     const be = document.createElement('button'); be.className = 'btn ghost small'; be.textContent = 'Editar';
-    const bd = document.createElement('button'); bd.className = 'btn small'; bd.textContent = 'Excluir';
+    be.setAttribute('aria-label', 'Editar ' + ev.title);
     be.onclick = () => startEdit(ev);
-    bd.onclick = async () => {
-      if (!confirm('Excluir "' + ev.title + '"?')) return;
-      try { await deleteDoc(doc(db, 'events', ev.id)); await loadEvents(); msg('Evento excluído.'); }
-      catch (e) { msg('Erro ao excluir: ' + e.code, true); }
-    };
-    act.append(be, bd); li.append(info, act); ul.append(li);
+    act.append(be);
+    if (!ev.isBuiltIn) {
+      const bd = document.createElement('button'); bd.className = 'btn small'; bd.textContent = 'Excluir';
+      bd.onclick = async () => {
+        if ($('btn-ev').disabled || !confirm('Excluir "' + ev.title + '"?')) return;
+        try {
+          await deleteDoc(doc(db, 'events', ev.id));
+          if (editingEvent?.id === ev.id) resetForm();
+          await loadEvents(); msg('Evento excluído.');
+        } catch (e) { msg('Erro ao excluir: ' + e.code, true); }
+      };
+      act.append(bd);
+    }
+    li.append(info, act); ul.append(li);
   });
 }
 function startEdit(ev) {
-  editingId = ev.id;
-  $('ev-date').value = ev.date; $('ev-title').value = ev.title; $('ev-text').value = ev.text || '';
+  if ($('btn-ev').disabled) return;
+  editingEvent = ev;
+  $('ev-date').value = ev.date;
+  $('ev-date').disabled = !!ev.isToday;
+  $('ev-title').value = ev.title === ev.automaticTitle ? '' : ev.title;
+  $('ev-title').placeholder = ev.automaticTitle || 'Primeiro encontro';
+  $('ev-text').value = ev.text || '';
+  $('ev-today-help').classList.toggle('hidden', !ev.isToday);
   $('btn-ev').textContent = 'Salvar alterações'; $('btn-cancel').classList.remove('hidden');
   $('ev-title').focus();
 }
 function resetForm() {
-  editingId = null; $('ev-date').value = $('ev-title').value = $('ev-text').value = '';
+  editingEvent = null; $('ev-date').value = $('ev-title').value = $('ev-text').value = '';
+  $('ev-date').disabled = false;
+  $('ev-title').placeholder = 'Primeiro encontro';
+  $('ev-today-help').classList.add('hidden');
   $('btn-ev').textContent = 'Adicionar evento'; $('btn-cancel').classList.add('hidden');
 }
 $('btn-cancel').onclick = resetForm;
 $('btn-ev').onclick = async () => {
   const data = { date: $('ev-date').value, title: $('ev-title').value.trim(), text: $('ev-text').value.trim() };
-  if (!data.date || !data.title) return msg('Preencha a data e o título.', true);
-  $('btn-ev').disabled = true;
+  if (!data.date || (!data.title && !editingEvent?.isToday)) return msg('Preencha a data e o título.', true);
+  if (editingEvent?.milestone && !editingEvent.isBuiltIn) data.milestone = editingEvent.milestone;
+  $('btn-ev').disabled = $('btn-cancel').disabled = true;
   try {
-    if (editingId) await setDoc(doc(db, 'events', editingId), data); else await addDoc(evCol, data);
-    resetForm(); await loadEvents(); msg('Evento salvo!');
+    if (editingEvent) await setDoc(doc(db, 'events', editingEvent.id), data, { merge: true });
+    else await addDoc(evCol, data);
+    resetForm();
+    msg('Evento salvo! Atualize a página principal.');
+    try { await loadEvents(); }
+    catch (e) { msg('Evento salvo. Recarregue o painel para atualizar a lista.', true); }
   } catch (e) { msg('Erro ao salvar: ' + e.code, true); }
-  $('btn-ev').disabled = false;
+  finally { $('btn-ev').disabled = $('btn-cancel').disabled = false; }
 };
 </script>
 </body>
