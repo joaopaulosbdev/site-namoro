@@ -138,8 +138,11 @@
 
   <section class="glass" aria-labelledby="t-razoes">
     <h2 id="t-razoes">Razões para te amar</h2>
-    <p class="reason" id="reason" aria-live="polite">Toque no botão para ler uma.</p>
-    <div class="actions"><button class="btn" id="btn-reason">Mais uma razão</button></div>
+    <p class="reason" id="reason" aria-live="off"></p>
+    <div class="actions">
+      <button class="btn" id="btn-reason">Mais uma razão</button>
+      <button class="btn ghost" id="btn-reason-playback">Pausar</button>
+    </div>
   </section>
 
   <section class="glass" aria-labelledby="t-musica">
@@ -186,6 +189,7 @@
 <script>
   // ===== Edite aqui =====
   const START   = new Date('2025-04-20T18:30:00');   // início do namoro
+  const ENGAGEMENT_DATE = '2025-11-29';
   const WEDDING = new Date('2026-11-06T00:00:00');   // casamento (ajuste a hora da cerimônia se quiser)
   const REASONS = [
     'Porque com você até um dia comum vira especial.',
@@ -248,25 +252,64 @@
   window.EVENTS = [];
   window.renderTimeline = () => {
     const now = Date.now(), dias = Math.floor((now - START) / DAY);
+    const events = window.EVENTS.filter(e => e.date && e.title);
+    const engagement = new Date(ENGAGEMENT_DATE + 'T12:00:00');
     const items = [
       { ts: +START, d: long(START), t: 'Começou o nosso namoro', s: 'O primeiro dia de tudo.' },
       { ts: now, d: 'Hoje', t: dias + ' dias juntos', s: 'E cada um valeu a pena.' },
       { ts: +WEDDING, d: long(WEDDING), t: 'O nosso casamento', s: 'O começo da nossa família.' },
-      ...window.EVENTS.filter(e => e.date && e.title).map(e => {
+      ...events.map(e => {
         const dt = new Date(e.date + 'T12:00:00');
         return { ts: +dt, d: long(dt), t: e.title, s: e.text };
       })
-    ].sort((a, b) => a.ts - b.ts);
+    ];
+    if (!events.some(e => e.date === ENGAGEMENT_DATE && /\bnoivado\b/i.test(e.title))) {
+      items.push({ ts: +engagement, d: long(engagement), t: 'O nosso noivado' });
+    }
+    items.sort((a, b) => a.ts - b.ts);
     $('timeline').innerHTML = items.map(m => `<li><time>${esc(m.d)}</time><strong>${esc(m.t)}</strong>${m.s ? `<br><span class="small">${esc(m.s)}</span>` : ''}</li>`).join('');
   };
   renderTimeline();
 
   // Razões
-  let last = -1;
-  $('btn-reason').onclick = () => {
-    let i; do { i = Math.floor(Math.random() * REASONS.length); } while (i === last && REASONS.length > 1);
-    last = i; $('reason').textContent = REASONS[i];
+  const reason = $('reason');
+  const reasonPlayback = $('btn-reason-playback');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reasonIndex = 0;
+  let reasonTimer;
+  let reasonChanging = false;
+  let reasonPlaying = !reducedMotion.matches;
+
+  async function advanceReason() {
+    if (reasonChanging) return;
+    reasonChanging = true;
+    const fade = !reducedMotion.matches;
+    if (fade) await reason.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in' }).finished;
+    reasonIndex = (reasonIndex + 1) % REASONS.length;
+    reason.textContent = REASONS[reasonIndex];
+    if (fade) await reason.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' }).finished;
+    reasonChanging = false;
+    scheduleReason();
+  }
+
+  function scheduleReason() {
+    clearTimeout(reasonTimer);
+    if (reasonPlaying) reasonTimer = setTimeout(advanceReason, 6000);
+  }
+
+  function updateReasonPlayback() {
+    reasonPlayback.textContent = reasonPlaying ? 'Pausar' : 'Reproduzir';
+    reason.setAttribute('aria-live', reasonPlaying ? 'off' : 'polite');
+    scheduleReason();
+  }
+
+  reason.textContent = REASONS[reasonIndex];
+  $('btn-reason').onclick = advanceReason;
+  reasonPlayback.onclick = () => {
+    reasonPlaying = !reasonPlaying;
+    updateReasonPlayback();
   };
+  updateReasonPlayback();
 
   // Calendário (.ics, dia inteiro)
   $('btn-ics').onclick = () => {
