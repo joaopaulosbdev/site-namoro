@@ -5,6 +5,3 @@ window.FIREBASE_CONFIG = {
   projectId: "site-namoro-15281",
   appId: "1:858467701457:web:2d3ad4afaf5f1bbae82bf0"
 };
-
-// Troque pelo e-mail da conta Google que vai administrar o site
-window.ADMIN_EMAIL = "redacted@example.invalid";

@@ -112,7 +112,15 @@ $('btn-login').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).c
 $('btn-logout').onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async user => {
-  const ok = user && user.email === window.ADMIN_EMAIL;
+  let ok = false;
+  if (user?.emailVerified && user.email) {
+    // Filtro de interface. A autorização de escrita pertence às regras do Firestore.
+    const email = new TextEncoder().encode(user.email.trim().toLowerCase());
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', email));
+    const fingerprint = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    ok = fingerprint === '47faf283582a1f9b399e5e36d7c0a7453a8db87df6eafec36086f705d980ced6';
+    if (auth.currentUser?.uid !== user.uid) return;
+  }
   $('login').classList.toggle('hidden', !!ok);
   $('panel').classList.toggle('hidden', !ok);
   if (user && !ok) { msg('Essa conta não tem acesso ao painel.', true); signOut(auth); return; }
